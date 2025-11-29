@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kitchen Recipe System</title>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #1c1c1c;
+  color: white;
+  margin: 0;
+}
+
+header {
+  background: #111;
+  padding: 25px;
+  text-align: center;
+}
+
+header h1 {
+  font-size: 32px;
+  margin: 0;
+  letter-spacing: 2px;
+}
+
+.container {
+  width: 90%;
+  margin: auto;
+  padding-top: 20px;
+}
+
+button {
+  background: #444;
+  border: none;
+  padding: 12px 18px;
+  border-radius: 6px;
+  color: white;
+  cursor: pointer;
+  font-size: 15px;
+  transition: 0.3s;
+}
+button:hover {
+  background: #666;
+  transform: scale(1.04);
+}
+
+#recipeList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 15px;
+  margin-top: 20px;
+}
+
+.card {
+  background: #2c2c2c;
+  padding: 18px;
+  border-radius: 10px;
+  transition: 0.3s;
+}
+.card:hover {
+  transform: scale(1.05);
+  background: #333;
+}
+
+.card h3 {
+  margin: 5px 0;
+  font-size: 20px;
+}
+
+.card p {
+  margin: 0;
+  color: #cccccc;
+}
+
+input, textarea, select {
+  width: 100%;
+  padding: 10px;
+  border-radius: 6px;
+  margin-top: 8px;
+  margin-bottom: 15px;
+  border: none;
+  background: #333;
+  color: white;
+}
+
+.modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0,0,0,0.7);
+  display: none;
+  justify-content: center;
+  align-items: center;
+}
+
+.modal-content {
+  background: #222;
+  padding: 25px;
+  width: 90%;
+  max-width: 500px;
+  border-radius: 10px;
+}
+</style>
+
+</head>
+<body>
+
+<header>
+  <h1>BRISK BURGER RECIPES</h1>
+</header>
+
+<div class="container">
+
+  <button onclick="openAddRecipe()">➕ Add Recipe</button>
+
+  <input type="text" id="search" placeholder="Search recipes..." oninput="displayRecipes()">
+
+  <select id="filter" onchange="displayRecipes()">
+    <option value="">All Categories</option>
+    <option value="Sauce">Sauce</option>
+    <option value="Chicken">Chicken</option>
+    <option value="Beef">Beef</option>
+    <option value="Marinade">Marinade</option>
+  </select>
+
+  <div id="recipeList"></div>
+
+</div>
+
+<!-- Modal -->
+<div class="modal" id="modal">
+  <div class="modal-content">
+    <h2 id="modalTitle">Add Recipe</h2>
+
+    <input id="recipeName" placeholder="Recipe Name">
+    <select id="recipeCategory">
+      <option value="Sauce">Sauce</option>
+      <option value="Chicken">Chicken</option>
+      <option value="Beef">Beef</option>
+      <option value="Marinade">Marinade</option>
+    </select>
+
+    <textarea id="recipeIngredients" placeholder="Ingredients (one per line)" rows="4"></textarea>
+    <textarea id="recipeSteps" placeholder="Steps (one per line)" rows="4"></textarea>
+
+    <button onclick="saveRecipe()">Save</button>
+    <button onclick="closeModal()" style="background:#b33;">Cancel</button>
+
+  </div>
+</div>
+
+<script>
+let recipes = JSON.parse(localStorage.getItem("recipes") || "[]");
+let editingIndex = null;
+
+function saveToStorage() {
+  localStorage.setItem("recipes", JSON.stringify(recipes));
+}
+
+function displayRecipes() {
+  const searchText = document.getElementById("search").value.toLowerCase();
+  const filter = document.getElementById("filter").value;
+
+  const list = document.getElementById("recipeList");
+  list.innerHTML = "";
+
+  let filtered = recipes.filter(r =>
+    r.name.toLowerCase().includes(searchText) &&
+    (filter === "" || r.category === filter)
+  );
+
+  filtered.forEach((recipe, index) => {
+    const div = document.createElement("div");
+    div.className = "card";
+    div.innerHTML = `
+      <h3>${recipe.name}</h3>
+      <p><b>${recipe.category}</b></p>
+      <p>${recipe.ingredients.split("\n")[0]}...</p>
+      <button onclick="openEdit(${index})">Edit</button>
+      <button onclick="deleteRecipe(${index})" style="background:#b33;margin-left:8px;">Delete</button>
+      <button onclick="viewRecipe(${index})" style="background:#288;margin-left:8px;">View</button>
+    `;
+    list.appendChild(div);
+  });
+}
+
+function openAddRecipe() {
+  editingIndex = null;
+  document.getElementById("modalTitle").innerText = "Add Recipe";
+  document.getElementById("recipeName").value = "";
+  document.getElementById("recipeCategory").value = "Sauce";
+  document.getElementById("recipeIngredients").value = "";
+  document.getElementById("recipeSteps").value = "";
+  showForm();
+  document.getElementById("modal").style.display = "flex";
+}
+
+function openEdit(i) {
+  editingIndex = i;
+  const r = recipes[i];
+  document.getElementById("modalTitle").innerText = "Edit Recipe";
+  document.getElementById("recipeName").value = r.name;
+  document.getElementById("recipeCategory").value = r.category;
+  document.getElementById("recipeIngredients").value = r.ingredients;
+  document.getElementById("recipeSteps").value = r.steps;
+  showForm();
+  document.getElementById("modal").style.display = "flex";
+}
+
+function saveRecipe() {
+  const r = {
+    name: document.getElementById("recipeName").value,
+    category: document.getElementById("recipeCategory").value,
+    ingredients: document.getElementById("recipeIngredients").value,
+    steps: document.getElementById("recipeSteps").value
+  };
+
+  if (editingIndex === null) recipes.push(r);
+  else recipes[editingIndex] = r;
+
+  saveToStorage();
+  displayRecipes();
+  closeModal();
+}
+
+function deleteRecipe(i) {
+  recipes.splice(i, 1);
+  saveToStorage();
+  displayRecipes();
+}
+
+function viewRecipe(i) {
+  const r = recipes[i];
+  document.getElementById("modalTitle").innerText = r.name;
+  hideForm();
+
+  const modalContent = document.querySelector(".modal-content");
+  if (!document.getElementById("viewDetails")) {
+    const details = document.createElement("div");
+    details.id = "viewDetails";
+    details.style.color = "white";
+    details.style.marginTop = "15px";
+    modalContent.appendChild(details);
+  }
+
+  document.getElementById("viewDetails").innerHTML = `
+    <p><b>Category:</b> ${r.category}</p>
+    <p><b>Ingredients:</b><br>${r.ingredients.replace(/\n/g, "<br>")}</p>
+    <p><b>Steps:</b><br>${r.steps.replace(/\n/g, "<br>")}</p>
+  `;
+
+  document.getElementById("modal").style.display = "flex";
+}
+
+function closeModal() {
+  document.getElementById("modal").style.display = "none";
+  showForm();
+  const viewDetails = document.getElementById("viewDetails");
+  if(viewDetails) viewDetails.remove();
+}
+
+function hideForm() {
+  document.getElementById("recipeName").style.display = "none";
+  document.getElementById("recipeCategory").style.display = "none";
+  document.getElementById("recipeIngredients").style.display = "none";
+  document.getElementById("recipeSteps").style.display = "none";
+}
+
+function showForm() {
+  document.getElementById("recipeName").style.display = "block";
+  document.getElementById("recipeCategory").style.display = "block";
+  document.getElementById("recipeIngredients").style.display = "block";
+  document.getElementById("recipeSteps").style.display = "block";
+}
+
+displayRecipes();
+</script>
+
+</body>
+</html>
